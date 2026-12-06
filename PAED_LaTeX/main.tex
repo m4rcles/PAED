@@ -1,0 +1,881 @@
+\documentclass[11pt,a4paper,oneside]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[margin=24mm]{geometry}
+\usepackage{lmodern,graphicx,array,longtable,booktabs,amsmath,amssymb,textcomp}
+\usepackage{caption}
+\usepackage[section]{placeins}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+\captionsetup{font=small,labelfont=bf}
+\setcounter{tocdepth}{3}
+\setcounter{secnumdepth}{-1}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt plus 1pt}
+\setlength{\emergencystretch}{3em}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.2}
+\newcommand{\tightlist}{\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}}
+\newcommand{\reportheading}[1]{\par\addvspace{0.6\baselineskip}\noindent\textbf{#1}\par\nobreak}
+\raggedbottom
+\begin{document}
+\begin{titlepage}
+\centering
+\vspace*{\fill}
+{\Large La Salle Campus URL\par}
+\vspace{1.5cm}
+{\Huge\bfseries APDS Final Project\par}
+\vspace{4mm}
+{\LARGE Non-Linear Data Structures\par}
+\vspace{1.4cm}
+{\large Ignasi Rebordosa Cots\\Marc Salvatella Ferrerfàbrega\\Marc Vallvé Palerm\par}
+\vspace{8mm}
+November 2026
+\vspace*{\fill}
+\end{titlepage}
+\tableofcontents
+\clearpage
+\section*{1\quad Analysis of Third-Party Implementations of Auxiliary Data Structures}
+\addcontentsline{toc}{section}{1\quad Analysis of Third-Party Implementations of Auxiliary Data Structures}
+
+\subsection*{1.1\quad Graphs}
+\addcontentsline{toc}{subsection}{1.1\quad Graphs}
+
+The built-in dictionary sites\_by\_id maps each site ID to its Site object. The loader uses dictionary sites\_by\_id to find both endpoints of each route without scanning the list of sites. Each lookup takes expected O(1) time and dictionary sites\_by\_id uses O(V) space for V sites.
+
+Commercial Intelligence uses a list as a queue for search. A dictionary records each visited site and shortest distance from the starting site in number of routes. Two more dictionaries track routes and production stages for reachable sites.
+
+Chain Execution, Raw Material Transport and Strongest Competitor each build a NetworkX DiGraph from the main adjacency list. This allows the program to use NetworkX's topological ordering, Dijkstra and PageRank implementations. Building the graph requires another pass over sites and routes and uses up to O(V+E) additional space, where E is the number of routes.
+
+\subsection*{1.2\quad Binary Search Trees}
+\addcontentsline{toc}{subsection}{1.2\quad Binary Search Trees}
+
+The built-in dictionary nodes\_by\_id maps each inhabitant's ID to its tree node. Because the tree is ordered by sugar index, a search by ID could otherwise require checking all n nodes. The dictionary nodes\_by\_id provides expected O(1) lookups. It uses O(n) additional space. The dictionary nodes\_by\_id supports duplicate ID checks, deletion by ID and initial lookups for Infection Origin. Spy Search and Clone Capture search tree by sugar index.
+
+Spy Search uses a list as a queue to visit nodes by level or as a stack to traverse a subtree in order, depending on the selected clone type. Infection Origin uses lists to store two paths from the root and their shared ancestors. The last shared node is the common ancestor.
+
+\subsection*{1.3\quad Hash Tables}
+\addcontentsline{toc}{subsection}{1.3\quad Hash Tables}
+
+The sorted list sorted\_names stores each invention's name together with its case-folded form. Prefix search uses binary search to find first possible match, then scans matching names in order. The sorted list sorted\_names uses O(n) space for n inventions. Inserting or deleting a name can take O(n) time because list entries may need to shift.
+
+Colour Statistics uses a six-element list with one counter per valid colour. The counters give the percentage of inventions in each colour and require O(1) additional space because the number of colours is fixed.
+
+\section*{2.1\quad Help Mr. Gazpacho become a millionaire! (Graphs)}
+\addcontentsline{toc}{section}{2.1\quad Help Mr. Gazpacho become a millionaire! (Graphs)}
+
+Each production site in Chef City makes a product that other sites may need. A shipment from a supplier to a recipient is represented as a directed edge/connection. The same edge therefore describes both a possible movement of goods and a production dependency. The manual graph stores the complete dataset. The implementation uses it directly for commercial intelligence and then constructs a NetworkX directed graph for scheduling, transport and site ranking.
+
+\subsection*{2.1.1\quad Data}
+\addcontentsline{toc}{subsection}{2.1.1\quad Data}
+
+A .paed file begins with the number V of production sites, followed by V semicolon-separated records, one for each site. Each record gives the site ID, product, corporation and material. IDs are unique and unordered. Product and corporation names can repeat and contain spaces or colons. Base materials can be: GLASS, PLASTIC, METAL or ORGANIC.
+
+The next line gives the number E of directed shipping routes. Each route gives its origin, destination, duration in minutes and prohibited material. NONE represents no restrictions, allowing all materials through that route. For example, the record 19;25;16;ORGANIC means that site 19 supplies site 25 over a 16-minute route that prohibits organic material. If site 19 uses GLASS, its base material is allowed on this route. The record establishes only the stated direction, edges/connections are not bidirectional.
+
+\subsection*{2.1.2\quad Functionalities}
+\addcontentsline{toc}{subsection}{2.1.2\quad Functionalities}
+
+\subsubsection*{2.1.2.1\quad Graph representation}
+\addcontentsline{toc}{subsubsection}{2.1.2.1\quad Graph representation}
+
+\reportheading{Structure design} The directed graph was implemented manually using an adjacency list. The sites list contains every site object, each object containing the site's unique ID, product, corporation, base material and a list of its outgoing connection objects. A connection holds references to its origin and destination site, its shipping time and its material restriction. Each site ID was mapped to the same site object held in the list, to provide an average lookup time of O(1). The adjacency list suits these graphs because there are few pairs of sites with a direct route. For example, aCityXS has 16 sites and 23 routes. An adjacency matrix would contain 16\textsuperscript{2} = 256 entries.
+
+\reportheading{Construction algorithm and cost} The loader first creates and indexes all sites. It then reads the routes, looks up both endpoints in the sites\_by\_id dictionary and appends each connection to the origin's list. The loader assumes unique site IDs and valid route endpoints. Because it processes each site and route once, construction takes average O(V+E) time and the graph uses O(V+E) space, where V = the number of sites and E = the number of routes.
+
+\reportheading{Performance and results} Manual graph construction was measured on the seven aCity datasets, from aCityXXS to aCityXXL. For each dataset, 11 batches of 64 builds were timed. The reported time per build is the median of the 11 batch averages. File reading, parsing, and printing were excluded. From aCityXXS to aCityXXL, V+E increased from 19 to 1,269, while the median construction time rose from 0.002705 ms to 0.201642 ms. The input size grew by a factor of 66.8 and the median time by a factor of 74.5. This is consistent with the expected linear growth.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.88\linewidth,height=0.31\textheight,keepaspectratio]{figures/fig01.pdf}
+\caption{Median construction time of the manual graph across seven aCity datasets, plotted against the total number of sites and routes (V + E). Both axes use logarithmic scales.}\label{fig:1}
+\end{figure}
+
+\reportheading{Testing method} The loader was run on all 14 supplied graph files. Randomly selected sites and routes were compared visually with the corresponding records in the files. The stored fields were checked to see if they matched the input, and the origin and destination sites of each sampled route were verified.
+
+\reportheading{Observed problems and solutions} Site IDs do not correspond to positions in the sites list. For example, aCityXXS contains a site with ID 19 even though the list has only eight elements. Searching the list for each route endpoint could require checking all V sites. To avoid scanning the entire list for each lookup, the dictionary sites\_by\_id was used to map each ID to its Site object. This lets the loader retrieve both endpoints in average O(1) time per route.
+
+\subsubsection*{2.1.2.2\quad Commercial intelligence}
+\addcontentsline{toc}{subsubsection}{2.1.2.2\quad Commercial intelligence}
+
+\reportheading{Structure design} The adjacency list was used to find production sites downstream of a given starting site. A new list was used as a queue, with an index indicating the next site to process. A dictionary stored the shortest distance to each visited site in number of routes and prevented sites from being added to the queue more than once.
+
+\reportheading{Algorithm and cost} A breadth-first search (BFS) followed outgoing routes from the starting site. Once the search was complete, only other reachable sites belonging to the same starting site's corporation were selected. To calculate production stages, the incoming routes from all the reachable suppliers were counted for each reachable site. As each supplier was processed, the stage of each recipient was updated to the greater of its current stage and the supplier's stage + 1. A recipient was processed once all its reachable suppliers had been processed. The selected sites were sorted by decreasing stage, with ties resolved by ascending site ID. If a reachable cycle prevented the stages from being calculated, the sites were ranked by decreasing shortest hop count.
+
+For V\textsubscript{r} reachable sites, E\textsubscript{r} routes between them, and k matching sites, traversal and stage calculation take O(V\textsubscript{r }+E\textsubscript{r}) time on average. Sorting adds O(k log k) time in the worst case. The algorithm uses O(V\textsubscript{r}) auxiliary space.
+
+\reportheading{Performance and results} The algorithm was tested on the seven aCity datasets. For each dataset, the first site in the file with at least one other reachable site from the same corporation was selected. Nine batches of 100 searches were timed. The reported runtime is the median of the nine batch averages and includes BFS, filtering, depth calculation, and sorting.
+
+On aCityXXS, the search reached 5 sites and examined 8 routes in 0.00294 ms. On aCityXL, it reached 32 sites and examined 34 routes in 0.0131 ms. The aCityXXL query took 0.0133 ms despite reaching only 11 sites and examining 10 routes. The measured time varied between queries, and the total size of the dataset did not determine the size of the search space explored.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.88\linewidth,height=0.31\textheight,keepaspectratio]{figures/fig02.pdf}
+\caption{Median commercial intelligence runtime against the total number of reachable sites and routes (Vr +Er). Each point represents one starting site in one dataset.}\label{fig:2}
+\end{figure}
+
+\reportheading{Testing method} \begin{itemize}
+\tightlist
+\item
+  On aCityXXS, site 19 was selected and the displayed order was checked manually against the routes in the file. Sites 25 and 28 were both directly reachable from site 19, but site 25 also supplied site 28. The code displayed site 28 at depth 2 before site 25 at depth 1.
+\item
+  On aCityXS, selecting site 87 produced the expected message that no other accessible sites belonged to its corporation.
+\item
+  On CityXXS, selecting site 69 triggered the cycle warning and returned sites 76, 18, and 44 in decreasing order of shortest hop count.
+\end{itemize}
+
+\reportheading{Observed problems and solutions} Filtering by corporation can exclude sites that are reached through a different corporation. For example, on aCityXS, sites 119 and 101 both belong to Jones Inc, but the path from 119 to 101 passes through site 78, which belongs to another corporation. The corporation filter was applied after the search so that site 101 remained in the results.
+
+\subsubsection*{2.1.2.3\quad Chain execution}
+\addcontentsline{toc}{subsubsection}{2.1.2.3\quad Chain execution}
+
+\reportheading{Structure design} Using the NetworkX library, a directed graph (DiGraph) was built from the adjacency list. Each site was added using its ID, and each route was added as an edge from the origin to the destination site. The direction of each route determines which site must produce first.
+
+\reportheading{Algorithm and cost} The topological\_generations function was used to divide the sites into batches. The first batch contains the sites with no incoming routes. A site is placed in a later batch once all its suppliers have been placed in earlier batches. Within each batch, the sites were grouped by corporation using a dictionary, and each corporation's sites in the same batch were added together to the final order. This keeps sites from the same corporation together where possible while keeping the dependencies.
+
+For V sites and E routes, building the graph and finding the generations takes O(V+E) time on average. Grouping the sites by corporation adds O(V) time on average. The NetworkX directed graph and the data used to produce the final order require O(V+E) auxiliary space.
+
+\reportheading{Performance and results} Chain execution was measured on the seven aCity datasets. 9 repetitions of 25 runs were timed for each dataset. The reported runtime is the median of the nine averages. It includes building the NetworkX DiGraph, finding the batches, and grouping the sites by corporation in the same batch. Loading the input file and printing the order were not timed. From aCityXXS to aCityXL, V+E increased from 19 to 636, and the median runtime increased from 0.0138 ms to 0.4051 ms. This was mostly consistent with the expected linear growth. From aCityXL to aCityXXL, the input size nearly doubled while the measured runtime increased by about 5.2 times.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.88\linewidth,height=0.31\textheight,keepaspectratio]{figures/fig03.pdf}
+\caption{Median chain execution runtime against the total number of sites and routes (V+E). Both axes use logarithmic scales (base 10).}\label{fig:3}
+\end{figure}
+
+\reportheading{Testing method} The order produced for each of the seven aCity datasets was checked manually to confirm that every site appeared exactly once and that each supplier appeared before its receivers. On aCityXS, the grouping was also checked within a batch containing sites 121, 78, 87, and 67. Sites 78 and 67 belonged to the same corporation and were placed next to each other in the final order.
+
+\reportheading{Observed problems and solutions} The CityXXS dataset contained a cycle between sites 69 and 16. Each site depended on the other, so a valid production order was impossible. In this case, NetworkX raises a NetworkXUnfeasible exception, and the code prints a message explaining that the routes contain an impossible loop.
+
+\subsubsection*{2.1.2.4\quad Raw material transport}
+\addcontentsline{toc}{subsubsection}{2.1.2.4\quad Raw material transport}
+
+\reportheading{Structure design} A NetworkX DiGraph was built from the adjacency list using the origin site's raw material. All sites were added to the graph using NetworkX function add\_node(), and a route was added using add\_edge() only if its restriction allowed that material. Each allowed route was stored as an edge with its shipping\_time stored in minutes.
+
+\reportheading{Algorithm and cost} The single\_source\_dijkstra() function was used to find the fastest route between the selected sites. The function uses shipping\_time as the weight, so the route is chosen by its total shipping time. At each step, Dijkstra takes the site with the lowest shipping time and checks whether its outgoing routes improve the time to other sites. The search finishes once the destination is reached with its minimum time. The function returns the path and its total shipping time, storing path in an array and shipping time as an integer.
+
+For V sites, E original routes and E\textsubscript{a} allowed routes, building the filtered graph takes O(V+E) time on average because every original route is checked. The search takes O((V+E\textsubscript{a }) log V) time in the worst case. The filtered graph and the data used by the search use O(V+E\textsubscript{a}) auxiliary space.
+
+\reportheading{Performance and results} Graph construction and Dijkstra's search were timed separately on the seven aCity datasets. For each dataset, the endpoints were taken from the first route in adjacency-list order that allowed its origin site's material. Graph building was timed in 9 repetitions of 25 runs, and the search was timed in nine repetitions of 100 runs on the filtered graph. The times on the graph are the medians of the repetition averages. From aCityXXS to aCityXXL, the median graph construction time increased from 0.00717 ms to 1.1516 ms. The median search times ranged from 0.00173 ms to 0.00316 ms. For all seven selected searches, the fastest path was the direct route. These results show the cost of filtering the graph and running the searches.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.88\linewidth,height=0.31\textheight,keepaspectratio]{figures/fig04.pdf}
+\caption{Median filtered graph construction time and Dijkstra search time against the total number of sites and routes in the original graph V+E. Both axes use logarithmic scales, base 10.}\label{fig:4}
+\end{figure}
+
+\reportheading{Testing method} On aCityXS, the route from site 78 to site 103 was tested with METAL as the raw material. The function returned {[}78, 8, 103{]} in 42 minutes, matching the two route durations of 19 + 23 minutes. On aCityXXS, the search from site 44 to site 4 was used to check the restriction of the material. A path existed in the original graph, but filtering routes that prohibit METAL left no valid path. The function returned NetworkXNoPath, which prints a message explaining ``No valid path''.
+
+\reportheading{Observed problems and solutions} During development, the search for a path from site 78 to site 103 returned a value of 2. The same result was reproduced by requesting a weight attribute that was missing from the graph, since NetworkX then assigns each edge a weight of 1. It was fixed by storing route durations under shipping\_time and passing the same name to Dijkstra. After the change, the result was 42 minutes.
+
+\subsubsection*{2.1.2.5\quad Strongest competitor}
+\addcontentsline{toc}{subsubsection}{2.1.2.5\quad Strongest competitor}
+
+\reportheading{Structure design} A NetworkX DiGraph was built from the adjacency list. Each site was added using its ID, and each route was added as a directed edge from the supplier to the destination site. The NetworkX function \texttt{pagerank()} computed PageRank with its default settings. Each route had equal weight because the edges were added without a weight attribute. The scores were calculated for individual sites.
+
+\reportheading{Algorithm and cost} PageRank estimates the importance of a site based on the sites that supply it. Initially, every site is assigned the same score. In each loop, 85\% of a site's score is shared equally among all the sites it supplies, and the remaining 15\% is shared equally among all sites contained in the graph. A site with no outgoing routes shares its full score equally among all sites. This means that a site can receive a high score when it is supplied by highly ranked sites, especially when those suppliers divide their score among only a few recipients. The process is repeated until the change in scores falls below the convergence tolerance, which uses the default value of 10\textsuperscript{-6}. The sites are then sorted by decreasing score, and scores are rounded to 5 decimal places for displaying the ranking.
+
+For V sites, E routes, and I iterations, building the graph takes O(V+E) time on average. Each PageRank iteration takes O(V+E) time with the representation, giving O( I (V+E)) time for the iterations. Sorting the final scores takes O(V log V) time in the worst case. The graph and the data used to calculate the scores need O(V+E) auxiliary space.
+
+\reportheading{Performance and results} Graph construction, PageRank algorithm, and sorting were timed separately on the seven aCity datasets. Again, 9 repetitions were timed for each operation, with 25 runs per batch for graph construction, 15 for scoring, and 100 for sorting. The reported times are the medians of the repetition averages. PageRank scoring took the longest on six of the seven datasets. On aCityXXL, graph construction took 1.2753 ms, higher than the 1.0605 ms for PageRank and 0.0177 ms for sorting.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.88\linewidth,height=0.31\textheight,keepaspectratio]{figures/fig05.pdf}
+\caption{Median graph construction, PageRank scoring, and sorting times against the total number of sites and routes V+E. Both axes use logarithmic scales, base 10.}\label{fig:5}
+\end{figure}
+
+\reportheading{Testing method} On all seven aCity datasets, the function returned one score per site, and the unrounded scores summed almost to 1 (floating-point precision). On aCityXS, site 103 ranked first with a displayed score of 0.17366.
+
+\reportheading{Observed problems and solutions} Originally, rounding was set to 2 decimal places, which caused some different scores to appear equal. After 5 decimal place rounding, all scores tested looked different and avoided displaying distinct scores as equal.
+
+\subsection*{2.1.3\quad Conclusions}
+\addcontentsline{toc}{subsection}{2.1.3\quad Conclusions}
+
+\subsubsection*{2.1.3.1\quad Personal conclusion}
+\addcontentsline{toc}{subsubsection}{2.1.3.1\quad Personal conclusion}
+
+Working on Section 2.1 helped us understand when to use directed graphs and how they can represent a supply chain in this case. Testing our code on datasets of different sizes helped us put into practice the time complexity calculations that we learned in this subject with the runtimes we measured during the project. Using Dijkstra's algorithm with route weights also taught us to check how a library interprets the data we pass to it. Learning about the PageRank algorithm and implementing it helped us understand how to calculate a node's importance in supply chains.
+
+\subsubsection*{2.1.3.2\quad Technical conclusion}
+\addcontentsline{toc}{subsubsection}{2.1.3.2\quad Technical conclusion}
+
+We represented the supply chain efficiently with an adjacency list by storing only the outgoing routes of each site. Breadth-first search (BFS) identified all the reachable sites, and the results were filtered by corporation; topological ordering produced a production sequence that took into account supplier dependencies. Dijkstra's algorithm found the fastest route allowed for the search material, and PageRank estimated the importance of each site in the network.
+
+\section*{2.2\quad Sour heart (Binary search trees)}
+\addcontentsline{toc}{section}{2.2\quad Sour heart (Binary search trees)}
+
+The graph section examined relations between sites. This section examines the ordering of a single collection. The context of this problem is that the lemon baron cloned the kingdom\textquotesingle s inhabitants with spy = person instead of spy = person.clone(), so every clone carries a slightly different sugar index, and the princess can only tell a spy apart by searching the population by that value.
+
+\subsection*{2.2.1\quad Data}
+\addcontentsline{toc}{subsection}{2.2.1\quad Data}
+
+A folder with datasets of the same format (.paed) was provided, from treeXXS to treeXXL, which allowed the implementation to be tested at different scales. The first line of each file holds the number of inhabitants (N), and each of the next N lines describes one of the inhabitants with their own four fields separated by semicolons:
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  Id --- unique integer identifier, not sorted.
+\item
+  Name --- unique string.
+\item
+  Sugar index --- real value (sugar percentage), not unique, several inhabitants can share it.
+\item
+  Profession --- one of the eight values fixed by the statement.
+\end{enumerate}
+
+Most of the functionalities are ordered questions: they ask for a position in the sugar order, a range, a level of the tree or a subtree, while insertion and deletion modify the tree and must keep that order correct. For this reason, the tree is ordered by sugar\_index and not by id.
+
+\subsection*{2.2.2\quad Functionalities}
+\addcontentsline{toc}{subsection}{2.2.2\quad Functionalities}
+
+\subsubsection*{2.2.2.1\quad Representation as a binary search tree}
+\addcontentsline{toc}{subsubsection}{2.2.2.1\quad Representation as a binary search tree}
+
+\reportheading{Structure design} A node-based binary search tree was implemented manually with three classes:
+
+{\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.21\linewidth-0.42\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.79\linewidth-1.58\tabcolsep\relax}@{}}
+\caption{Classes used to represent the binary search tree.}\label{tab:1}\\
+\toprule
+\textbf{Class} & \textbf{Stores} \\
+\midrule\endfirsthead
+\toprule
+\textbf{Class} & \textbf{Stores} \\
+\midrule\endhead
+\bottomrule\endlastfoot
+Inhabitant & contains the four dataset fields (id, name, sugar\_index, profession) and a getter function get\_inhabitant\_info() that returns a string with all information \\
+Node & one inhabitant and two references, left and right, pointing to another Node or None \\
+BST & root, size and nodes\_by\_id. With root it is possible to move inside the tree \\
+\end{longtable}}
+
+Each Node works like a link of a linked list with two successors: left points to the part of the tree that comes before it in sugar order and right to the part that comes after. At every node, the tree keeps the following property:
+
+sugar\_index(left subtree of x) \textless{} sugar\_index (x) \textless= sugar\_index (right subtree of x)
+
+Therefore, the following design decisions were made to place the elements of the tree:
+
+\begin{itemize}
+\tightlist
+\item
+  The tree is keyed by sugar\_index, not by id, because every ordered query is expressed in terms of sugar. The id is only used as the key of a dictionary.
+\item
+  The comparison is \textless{} on the left and \textgreater= on the right, so an inhabitant with a repeated sugar index is always placed in the right subtree of the existing one. Therefore, of all the inhabitants sharing a sugar index, the one inserted first is the highest in the tree and the first one a search from the root finds.
+\end{itemize}
+
+nodes\_by\_id is a dictionary mapping id to Node. Since the tree is ordered by sugar, finding a node by id would need a full traversal, O(n). However, with the dictionary it is O(1) on average, which makes deletion by id efficient.
+
+The variable size is stored as a field, so counting the inhabitants is O(1). The memory cost is O(n): one Inhabitant, one Node and one dictionary entry per record.
+
+Table~\ref{tab:2} compares the node-based BST with other structures that could store the ordered collection.
+
+{\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.18\linewidth-1.7999999999999998\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.13\linewidth-1.3\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.11\linewidth-1.1\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.11\linewidth-1.1\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.14\linewidth-1.4000000000000001\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.33\linewidth-3.3000000000000003\tabcolsep\relax}@{}}
+\caption{Ordered-collection representations considered for the operations required in this chapter. n is the number of inhabitants, h is the height of the tree and k is the number of records returned by an ordered query.}\label{tab:2}\\
+\toprule
+\textbf{Structure} & \textbf{Search} & \textbf{Insert} & \textbf{Delete} & \textbf{Ordered queries} & \textbf{Suitability for this project} \\
+\midrule\endfirsthead
+\toprule
+\textbf{Structure} & \textbf{Search} & \textbf{Insert} & \textbf{Delete} & \textbf{Ordered queries} & \textbf{Suitability for this project} \\
+\midrule\endhead
+\bottomrule\endlastfoot
+Sorted array + binary search (bisect) & O(log n) & O(n) & O(n) & O(log n + k) & Fast queries and compact memory, but every insertion or deletion shifts O(n) records; unsuitable for a dynamic collection. \\
+Hash table & O(1) expected & O(1) expected & O(1) expected & O(n log n) through a full scan and sort & Fast point access, but it preserves no order, so the ordered functionalities become expensive. \\
+Unbalanced BST (implemented) & O(h), expected O(log n) & O(h) & O(h) & O(h + k) & Ordered queries with no preprocessing and deterministic duplicate handling; O(n) worst case if the insertion order is sorted. \\
+Balanced BST (AVL / red-black) & O(log n) & O(log n) & O(log n) & O(log n + k) & Guaranteed logarithmic height, however has a more complex code. \\
+\end{longtable}}
+
+\reportheading{Algorithm and cost} The dataset does not define a root, so the first record read becomes the root, and every following record is inserted by descending from the root:
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  Create a Node and register it in nodes\_by\_id.
+\item
+  If the tree is empty, the node becomes the root.
+\item
+  Otherwise, go left if the new sugar index is smaller than the current one, and right if it is greater or equal.
+\item
+  Repeat until an empty slot (None) is reached and attach that node there.
+\end{enumerate}
+
+insert takes only the inhabitant and updates nodes\_by\_id and size itself. It costs O(h) time and O(1) extra space, where h is the height of the tree, because only one path from the root is followed, not all elements are examined. h is O(log n) for random data and O(n) in the worst case, when every node has only one child, like a linked list.
+
+load\_tree(filename) reads N from the first line and inserts the next N lines in file order, splitting each with ; and replacing the comma of the sugar index with a dot before converting it to float.
+
+\reportheading{Performance and results} Construction of the tree was measured on all tree datasets, from treeXXS to treeXXL. For each dataset, 9 batches of builds were timed and the reported time is the median of the batch averages; file reading was excluded. From n = 8 to n = 2,097,152 the median time went from 0.0033 ms to 15,942 ms (Figure~\ref{fig:6}). The growth is close to O(n log n) for the smaller datasets and faster for the largest ones: from treeXL to treeXXL, n grew 8 times while the time grew about 15 times, where O(n log n) predicts about 9 times. The height grew from 4 to 59 while log2(n) grew from 3 to 21 (Figure~\ref{fig:7}), so the tree stays logarithmic and far from the O(n) worst case.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.88\linewidth,height=0.31\textheight,keepaspectratio]{figures/fig06.png}
+\caption{Median construction time of the BST across the seven tree datasets, plotted against the number of inhabitants n. Both axes use logarithmic scales.}\label{fig:6}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.88\linewidth,height=0.31\textheight,keepaspectratio]{figures/fig07.png}
+\caption{Height of the BST across the seven tree datasets compared with log2(n), plotted against the number of inhabitants n. The horizontal axis uses a logarithmic scale.}\label{fig:7}
+\end{figure}
+
+\reportheading{Testing method} To test construction, all datasets were loaded (treeXXS to treeXXL). In every case the number of nodes reached from the root, size and the number of entries in nodes\_by\_id were all equal to N, the in-order traversal returned the sugar indices in ascending order, and every node satisfied left \textless{} node \ensuremath{\leq} right. On the smallest dataset, treeXXS, the tree was also checked by hand: inhabitant 29, the first record, was the root.
+
+\reportheading{Observed problems and solutions} The menu rejects an insertion with an existing id before insert is called, because insert writes the node into nodes\_by\_id first and a repeated id would silently replace the old entry while both nodes stayed in the tree.
+
+The sugar indices in the files use a comma as decimal separator, which float() does not accept, so the comma is replaced with a dot before converting, both when loading the file and when the user types a value.
+
+\subsubsection*{2.2.2.2\quad Basic functionalities}
+\addcontentsline{toc}{subsubsection}{2.2.2.2\quad Basic functionalities}
+
+\reportheading{Structure design} This functionality modifies the tree at run time and the changes are not written back to the .paed file. The program first asks whether the user wants to add or delete, and validates that answer before anything else.
+
+\reportheading{Algorithm and cost} Adding. The menu requests an ID until a valid integer is entered and if that ID is already in nodes\_by\_id it's refused. The menu requests a sugar index until a valid real number is entered (with comma or dot accepted), and the profession is upper-cased and checked against the eight allowed values. Then a single call to insert places the inhabitant in its position in O(h) time.
+
+Deleting. Removing a node may require restructuring the tree:
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  Resolve the id with nodes\_by\_id.get(inhabitant\_id) in O(1), if it does not exist the method returns False.
+\item
+  Descend from the root as in insert, keeping the parent in prev\_node, until the target node is reached. The stop condition compares the node itself and not the sugar index, which can be repeated.
+\item
+  Restructure, depending on the number of children:
+\end{enumerate}
+
+{\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.15\linewidth-0.6\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.22\linewidth-0.88\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.63\linewidth-2.52\tabcolsep\relax}@{}}
+\caption{Restructuring the tree after deletion.}\label{tab:3}\\
+\toprule
+\textbf{Case} & \textbf{Condition} & \textbf{Action} \\
+\midrule\endfirsthead
+\toprule
+\textbf{Case} & \textbf{Condition} & \textbf{Action} \\
+\midrule\endhead
+\bottomrule\endlastfoot
+0 or 1 child & at most one of left/right is not None & the node is detached and its parent is linked directly to its only child (None for a leaf) \\
+2 children & both left and right are not None & the right child takes the node's place, and the left child becomes the left child of that right child. In case the right child had a left child, it is moved under the last node of the left subtree \\
+\end{longtable}}
+
+Finally, the id is removed from nodes\_by\_id and size is decreased by one. The total cost is O(1) for the lookup plus O(h) for the descent, and O(h) more when the node has two children.
+
+\reportheading{Performance and results} Insertion and deletion were timed on every dataset by inserting and then deleting 200 new inhabitants, 9 times, taking the median time per operation. From treeXXS to treeXXL the insertion time grew from 0.00055 ms to 0.0028 ms and the deletion time from 0.00055 ms to 0.0031 ms, while n grew 262,144 times (Figure~\ref{fig:8}). This matches the O(h) cost, since h only grew from 4 to 59.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.88\linewidth,height=0.31\textheight,keepaspectratio]{figures/fig08.png}
+\caption{Median time to insert and to delete one inhabitant against the number of inhabitants n. Both axes use logarithmic scales.}\label{fig:8}
+\end{figure}
+
+\reportheading{Testing method} The menu was run on treeXXS, checking size, the order of the tree and the in-order traversal after each operation. A valid inhabitant was added, a repeated id and an invalid profession were rejected without changes, and a non-numeric id or sugar index was asked again. Deleting a leaf, a node with one child, the root with two children and a missing id gave the expected result.
+
+\reportheading{Observed problems and solutions} Valid inputs produced the expected results, and the menu rejected invalid inputs.
+
+\subsubsection*{2.2.2.3\quad Visual representation}
+\addcontentsline{toc}{subsubsection}{2.2.2.3\quad Visual representation}
+
+\reportheading{Structure design} The tree is printed by the recursive function showtree(node, spaces="", side=""), one line per inhabitant with the format side + " " + spaces + "id (sugar\_index)":
+
+\begin{itemize}
+\tightlist
+\item
+  spaces add four spaces on every call, so the indentation shows the depth of the node.
+\item
+  side is "L" or "R" depending on which side of its parent the node hangs from, the root is the only line without a letter.
+\end{itemize}
+
+\reportheading{Algorithm and cost} The function applies the standard three-step pattern of a binary tree traversal, starting with the right subtree:
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  If the node is None, return. This is the base case that stops the recursion at the empty children of the leaves.
+\item
+  Recurse on the right child with one more indentation level and side = "R".
+\item
+  Print the current node.
+\item
+  Recurse on the left child with one more indentation level and side = "L".
+\end{enumerate}
+
+Since the right subtree is printed before the node and the left one after it, the output is the tree rotated 90°: the root is the leftmost line, right children appear above their parent and left children below it, however the tree itself is not modified.
+
+Every node is visited once because DFS was used, so the cost is O(n) time and O(h) extra space for the recursion stack.
+
+\reportheading{Performance and results} showtree was timed with the printed output discarded. The median time grew from 0.0068 ms on treeXXS to 3,255 ms on treeXXL, roughly proportional to n (Figure~\ref{fig:9}), as expected for an O(n) traversal.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.88\linewidth,height=0.31\textheight,keepaspectratio]{figures/fig09.png}
+\caption{Median showtree runtime, with the printed output discarded, against the number of inhabitants n. Both axes use logarithmic scales.}\label{fig:9}
+\end{figure}
+
+\reportheading{Testing method} showtree was run on treeXXS and compared with the tree drawn by hand from the file. The eight inhabitants appear once, the root is the only line without a letter because it has no parent, and every right child is printed above its parent and every left child below it.
+
+\reportheading{Observed problems and solutions} For large datasets the output has hundreds of thousands of lines and cannot be read, it is only useful for small datasets.
+
+\subsubsection*{2.2.2.4\quad Spy search}
+\addcontentsline{toc}{subsubsection}{2.2.2.4\quad Spy search}
+
+\reportheading{Structure design} This is the first functionality that uses the order of the tree to answer a need instead of modifying it. The user provides two values, first the sugar index to look for and then the base used to create the clone (profiterole or shortbread). Both branches start with the same first step: locating the inhabitant.
+
+\reportheading{Algorithm and cost} The inhabitant is located with find\_nearest\_element(sugar\_index), which descends from the root like insert and adds one to the level (root = 0) on every step. It stops when the sugar index matches and returns the node and its level, or None if the descent falls off the tree, in which case a not-found message is printed.
+
+When several inhabitants share the sugar index, the first one inserted is an ancestor of the others, so it is always the one returned. The second step begins once the inhabitant is found.
+
+If profiterole was chosen, every inhabitant at the same level as the found one is shown, including the target one. A BFS with a queue starts at (root, 0) and adds the children of each node until the target level is reached; nodes at that level are stored and their children are not added. The queue is a list with a head index, so taking the first element is O(1), and the result is the level from left to right.
+
+If shortbread was chosen, every inhabitant of the subtree rooted at the found node is shown in ascending sugar order, using an iterative in-order traversal with a stack.
+
+The first search costs O(h) time and O(1) space. Profiterole costs O(m), m being the number of nodes down to that level (O(n) in the worst case), with O(w) space for the queue, w being the size of the largest level of the tree. Shortbread costs O(k), k being the size of the subtree, with O(h) space for the stack.
+
+\reportheading{Performance and results} The target of each search was the inhabitant in the middle of the file. The first search stayed below 0.0015 ms on every dataset, following the O(h) descent. The profiterole search grew from 0.0054 ms to 579 ms because the number of inhabitants at the target level grew from 2 to 116,401, while shortbread stayed below 0.02 ms because the subtrees found were small, at most 15 inhabitants (Figure~\ref{fig:10}).
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.88\linewidth,height=0.31\textheight,keepaspectratio]{figures/fig10.png}
+\caption{Median runtime of the first search, the profiterole search and the shortbread search against the number of inhabitants n. Both axes use logarithmic scales.}\label{fig:10}
+\end{figure}
+
+\reportheading{Testing method} Spy search was run on treeXS and compared with a brute-force search. A sugar index not present in the tree printed the not-found message. To test a repeated value, a new inhabitant was added with the same sugar index as an existing one. The search returned the inhabitant that was inserted first into the tree. For several targets, profiterole showed exactly the same inhabitants at that level as the brute-force search, and shortbread showed all the inhabitants of its subtree in ascending order. The root was also tested, it was found at level 0 alone and with the whole tree in its subtree.
+
+\reportheading{Observed problems and solutions} The sugar index can be typed with a comma, as in the files, so it is converted in the same way as in the loader. Since floats are compared with ==, the value must be typed exactly as stored: 81,8085 is found, 81,808 is not.
+
+\subsubsection*{2.2.2.5\quad Clone capture}
+\addcontentsline{toc}{subsubsection}{2.2.2.5\quad Clone capture}
+
+\reportheading{Structure design} The user enters a minimum and a maximum sugar index and the program shows every inhabitant in that range in ascending order. A full traversal would cost O(n), but the order of the tree allows skipping whole subtrees that cannot contain a value of the range (pruning).
+
+\reportheading{Algorithm and cost} At each node x there are three cases:
+
+\begin{itemize}
+\tightlist
+\item
+  If sugar(x) is below the minimum, x and its left subtree are out of range, so only the right subtree is explored.
+\item
+  If sugar(x) is above the maximum, x and its right subtree are out of range, so only the left subtree is explored.
+\item
+  Otherwise, x may be in the range and both subtrees are explored.
+\end{itemize}
+
+Visiting the left subtree, then the node, then the right subtree gives the result already in ascending order.
+
+Only the two boundary paths visit nodes outside the range, so the cost is O(h + k) time, k being the number of inhabitants returned (O(n) if the range covers the whole tree), with O(k) memory for the result and O(h) for the recursion.
+
+\reportheading{Performance and results} The range {[}40, 45{]} was searched on every dataset with the pruned search and with a full in-order traversal that filters the range. The pruned search was faster on every dataset: on treeXXL it took 147 ms against 3,544 ms, about 24 times faster, because it only visits the 140,254 inhabitants inside the range and the two boundary paths instead of all 2,097,152 (Figure~\ref{fig:11}).
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.88\linewidth,height=0.31\textheight,keepaspectratio]{figures/fig11.png}
+\caption{Median runtime of the pruned range search and of a full in-order traversal for the range {[}40, 45{]}, against the number of inhabitants n. Both axes use logarithmic scales.}\label{fig:11}
+\end{figure}
+
+\reportheading{Testing method} Clone capture was run on treeXS and each result was compared with filtering and sorting all 64 inhabitants. The range $[30,60]$ returned 20 inhabitants. Using existing sugar indices as endpoints, $[38.1421,52.5099]$ returned 11. The intervals $[100,200]$ and $[55.5,56]$ contained no inhabitants.
+
+\reportheading{Observed problems and solutions} The first version used strict comparisons (\textless{} and \textgreater), so inhabitants exactly on the limits were left out; the limits are now included, as the test with limits equal to existing sugar indices confirms. Also, if the minimum is larger than the maximum, both values are swapped instead of returning an empty result.
+
+\subsubsection*{2.2.2.6\quad Infection origin}
+\addcontentsline{toc}{subsubsection}{2.2.2.6\quad Infection origin}
+
+\reportheading{Structure design} The last functionality does not return a single inhabitant but a relationship between two of them. Given two infected inhabitants, it finds the ancestors they share and reports the deepest one, the last connection they share. This is the Lowest Common Ancestor problem.
+
+The ancestors of a node are the nodes on its path from the root. The two paths are compared from the root, one node at a time: while they contain the same node they are identical, and once they differ, they are in different subtrees and can never meet again. Therefore, the LCA is the last common node.
+
+LCA also appears in phylogenetic trees, network routing and version control, and the best method depends on whether the tree changes and on how many queries are made. Table~\ref{tab:4} compares the main options where h is the height, n the number of nodes, and duplicate keys means that several inhabitants may share a sugar index.
+
+{\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.23\linewidth-1.84\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.19\linewidth-1.52\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.16\linewidth-1.28\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.17\linewidth-1.36\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.25\linewidth-2.0\tabcolsep\relax}@{}}
+\caption{Lowest common ancestor methods considered. h is the height of the tree and n is the number of nodes.}\label{tab:4}\\
+\toprule
+\textbf{Method} & \textbf{Preprocessing} & \textbf{Query} & \textbf{Extra space} & \textbf{Handles duplicate keys} \\
+\midrule\endfirsthead
+\toprule
+\textbf{Method} & \textbf{Preprocessing} & \textbf{Query} & \textbf{Extra space} & \textbf{Handles duplicate keys} \\
+\midrule\endhead
+\bottomrule\endlastfoot
+Path comparison (implemented) & none & O(h) & O(h) & yes \\
+Parent pointers + depth alignment & none & O(h) & O(1) & yes \\
+BST descent by key & none & O(h) & O(1) & no \\
+Binary lifting & O(n log n) & O(log n) & O(n log n) & yes \\
+Euler tour + RMQ & O(n log n) & O(1) & O(n log n) & yes \\
+\end{longtable}}
+
+\begin{itemize}
+\tightlist
+\item
+  Path comparison (implemented): no preprocessing and no extra field in Node, and it works with duplicate keys because it compares nodes, not keys. Its cost is O(h) memory for the two paths.
+\item
+  Parent pointers: O(1) extra space per query, but every node needs a parent reference that must be updated on every insertion and deletion.
+\item
+  BST descent by key: only correct with unique keys; with repeated sugar indices it can stop above the true LCA, so it was discarded.
+\item
+  Binary lifting and Euler tour + RMQ: faster queries, but O(n log n) preprocessing that must be redone when the tree changes, so they suit a static tree with many queries.
+\end{itemize}
+
+\reportheading{Algorithm and cost} Two functions were created. path\_to\_node(root, target) descends like insert and returns the list of nodes from the root to the target, or None if it is not reachable, it stops at the target node itself, not at an equal sugar value. lowest\_common\_ancestor(tree, id\_a, id\_b) finds both nodes through nodes\_by\_id in O(1), builds the two paths and compares them element by element with the zip function, stopping at the first difference. The common part is the chain of common ancestors, and its last element is the LCA. Finally, both are returned so the program can print the chain.
+
+This is correct because each path contains exactly the ancestors of its node, the common prefix contains exactly the common ancestors, and the last node of that prefix is the deepest of them.
+
+Each path takes O(h) time and O(h) space, so finding the LCA costs O(h), where h is the height of the tree. With the random sugar indices of the datasets the tree is balanced enough for h to stay close to log n, so the cost is O(log n). However, the tree does not rebalance itself, so if they were inserted already sorted the tree would become a chain of height n and the cost would grow to O(n).
+
+\reportheading{Performance and results} Each batch answered 200 random pairs of inhabitants. The median query time grew from 0.00085 ms on treeXXS to 0.0076 ms on treeXXL (Figure~\ref{fig:12}), following the height of the tree (4 to 59) rather than n, as expected from the O(h) cost.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.88\linewidth,height=0.31\textheight,keepaspectratio]{figures/fig12.png}
+\caption{Median lowest common ancestor query time against the number of inhabitants n. Both axes use logarithmic scales.}\label{fig:12}
+\end{figure}
+
+\reportheading{Testing method} The LCA was checked on treeXS against a brute-force version that intersects the ancestor lists of both nodes. Two nodes in different subtrees of the root (322, 201) returned the root (0), an ancestor and its descendant (292, 293) returned the ancestor, the same id twice returned the node itself, and inhabitant 312 together with a new inhabitant added with the same sugar index (id 9001) returned 312. A missing id printed an error message, and all 4,225 pairs of inhabitants gave the same result as the brute force.
+
+\reportheading{Observed problems and solutions} Two inhabitants can share a sugar index, so a descent that only compares sugar values cannot tell which copy is meant. The paths are built comparing the ID, and the test with two inhabitants sharing the sugar index 81,8085 confirms that the correct LCA is returned.
+
+\subsection*{2.2.3\quad Conclusions}
+\addcontentsline{toc}{subsection}{2.2.3\quad Conclusions}
+
+\subsubsection*{2.2.3.1\quad Personal conclusion}
+\addcontentsline{toc}{subsubsection}{2.2.3.1\quad Personal conclusion}
+
+Working on Section 2.2 helped us understand how a binary search tree can answer questions about data, and why the way the nodes are ordered matters. Testing the code on the provided datasets of different sizes helped us connect the height of the tree with the differences in runtime. Moreover, we also learned that the ordering key is not always unique; several inhabitants can share the same sugar index. Comparing values is therefore not enough to tell them apart, so we use the ID to find the exact node and then compare the nodes by identity.
+
+\subsubsection*{2.2.3.2\quad Technical conclusion}
+\addcontentsline{toc}{subsubsection}{2.2.3.2\quad Technical conclusion}
+
+We implemented a binary search tree manually using the sugar index as its key. The user can insert, delete and visualise inhabitants, run the spy search, range search, clone capture and infection functions, and find the lowest common ancestor of two provided nodes. During insertion, smaller sugar indices go into the left subtree, while equal or larger ones go into the right. An auxiliary dictionary was used to map each ID to its node, so an inhabitant to be deleted, or the one where an infection starts, can be located without traversing the tree. Because sugar indices can repeat, nodes are then compared by identity. Finally, the function range search uses a pruning method that skips the subtrees that cannot contain the requested values, which reduces search time.
+
+\section*{2.3\quad Inventory breaker (Tables)}
+\addcontentsline{toc}{section}{2.3\quad Inventory breaker (Tables)}
+
+The final exercise handles the inventions of a laboratory inventory. Each invention is identified by its name, while its working state and colour are stored as data in a hash table. The implementation includes the array, hashing, collision handling and resizing, and connects those operations with an interactive menu.
+
+\subsection*{2.3.1\quad Data}
+\addcontentsline{toc}{subsection}{2.3.1\quad Data}
+
+The inventories are given as .paed files, text files that contain N inventions (an integer in the first line), followed by one line per invention. Each line contains its name, status and colour separated by semicolons (name;status;colour). Names are intended to be unique; status is true for a working invention and false for a broken one; colour must be GREEN, YELLOW, RED, BLUE, PINK or ORANGE. The user can add, delete and look up an invention by name, search for names beginning with a prefix, and display the colour distribution of broken inventions.
+
+At the beginning, the code creates a ManualTable and then calls load\_inventory to read one .paed file as the active inventory. The chosen file is written in the program, so changing the dataset requires restarting it. Additions and deletions stay in memory for the current run and are not written back to the source file.
+
+{\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.16\linewidth-1.28\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.19\linewidth-1.52\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.2\linewidth-1.6\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.23\linewidth-1.84\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.22\linewidth-1.76\tabcolsep\relax}@{}}
+\caption{Records retained after loading each supplied inventory file.}\label{tab:5}\\
+\toprule
+\textbf{Dataset} & \textbf{File rows} & \textbf{Unique names} & \textbf{Duplicates skipped} & \textbf{Broken stored} \\
+\midrule\endfirsthead
+\toprule
+\textbf{Dataset} & \textbf{File rows} & \textbf{Unique names} & \textbf{Duplicates skipped} & \textbf{Broken stored} \\
+\midrule\endhead
+\bottomrule\endlastfoot
+XXS & 8 & 8 & 0 & 4 \\
+XS & 16 & 16 & 0 & 7 \\
+S & 512 & 512 & 0 & 235 \\
+M & 8,192 & 8,191 & 1 & 4,124 \\
+L & 65,536 & 65,429 & 107 & 32,492 \\
+XL & 262,144 & 257,136 & 5,008 & 128,539 \\
+XXL & 524,288 & 494,263 & 30,025 & 246,704 \\
+\end{longtable}}
+
+The files M, L, XL, and XXL contain repeated names. The program keeps the first invention found with that name and skips later duplicates.
+
+\subsection*{2.3.2\quad Functionalities}
+\addcontentsline{toc}{subsection}{2.3.2\quad Functionalities}
+
+\subsubsection*{2.3.2.1\quad Representation as tables}
+\addcontentsline{toc}{subsubsection}{2.3.2.1\quad Representation as tables}
+
+\reportheading{Structure design} ManualTable stores its slots in self.table, an array-based hash table implemented using a Python list of slots. Each occupied slot holds a pair (name, (status, colour)); the invention name is the key, and the Boolean status and colour are the value. The size field counts live entries.
+
+{\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.17\linewidth-0.68\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.33\linewidth-1.32\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.5\linewidth-2.0\tabcolsep\relax}@{}}
+\caption{Slot states and auxiliary data in the manual representation.}\label{tab:6}\\
+\toprule
+\textbf{Part} & \textbf{Contents} & \textbf{Purpose} \\
+\midrule\endfirsthead
+\toprule
+\textbf{Part} & \textbf{Contents} & \textbf{Purpose} \\
+\midrule\endhead
+\bottomrule\endlastfoot
+None & Never-used slot & An unsuccessful search can stop here. \\
+Occupied slot & (name, (status, colour)) & Stores one invention under its name. \\
+DELETED & Marker & Search continues past it if there was a collision; insertion can reuse it. \\
+size & Number of live entries & Supports load-factor checks without recounting the array. \\
+counts & Six integer counters & Auxiliary array for broken inventions by colour. \\
+\end{longtable}}
+
+Every invention remains in the main array, and collisions are handled by checking other positions through quadratic probing.
+
+\reportheading{Algorithm and cost} The hash function processes each name from left to right. It starts with $h_0=0$. For the character at position ``i'', with positions counted from 1, it calculates $h_i=(31h_{i-1}+i\,\mathrm{ord}(\mathrm{character}_i))\bmod C$, where \emph{C} is the current table capacity. Python's \emph{ord} function returns the Unicode value of a character. The position factor makes character order matter, and multiplying the previous result by 31 mixes each new character into the running value. The prime multiplier helps spread the slots occupied by the inventions, but it doesn't guarantee a uniform distribution. The modulo keeps the result inside the array indexes 0 through \emph{C-1}.
+
+If two names have the same starting index, \emph{find\_slot} uses quadratic probing. On attempt \emph{j}, it checks $(\mathrm{start\_position}+j^2)\bmod C$, with \emph{j} starting at 0. For a prime capacity \emph{C}, the first $(C+1)/2$ offsets are distinct. Because the table is kept at half capacity or less, at least one of these candidate positions is available. If a checked slot holds a different name, the search continues with the next value of \emph{j}.
+
+A genuinely empty slot is represented by None. Search can stop at None because the key could not have been inserted farther along that probe sequence. Deleting an invention cannot replace an occupied slot with None: this could cause problems when remaking the path of a name that had collided before, hiding it. Instead, delete stores the DELETED marker, which tells search to continue. Insertion remembers the first deleted slot but continues checking for an existing copy of the key before reusing it.
+
+The loader creates the table with capacity $\mathrm{next\_prime}(\max(11,2N+1))$ where \emph{N} is the number of records declared on the first line. Before a later insertion, the table checks whether size + 1 would make its load factor exceed 0.5. If so, resize allocates an array with a prime capacity at least twice as large and reinserts each live entry so its hash position is recalculated. Deleted markers are not copied because every entry will have a new slot. The resize takes $O(C+n)$ work for old capacity \emph{C} and \emph{n} live entries; at this threshold \emph{C} is proportional to \emph{n}.
+
+\emph{load\_inventory} reads \emph{N}, creates a \emph{ManualTable} with capacity $\mathrm{next\_prime}(\max(11,2N+1))$ and processes exactly \emph{N} following records. It cleans each field of whitespace (strip), lowercases the status text and uppercases the colour (normalizes), checks the allowed status and colour values, converts ``true'' or ``false'' to a Boolean (True, False), and inserts the name with its (\emph{status, colour}) tuple. Despite having duplicates, the table begins with the file's count of inventions and skips the duplicates. It builds the sorted prefix index once after all records have been read. The loader assumes that each row has the required three fields.
+
+\reportheading{Performance and results} The benchmark measured full-file loading for ManualTable and compared it with a benchmark-only Python dict using the same record parsing, normalization, validation, and first-duplicate policy. Both versions also build the sorted prefix index, so these times include parsing, inventory construction, and index building. Each measurement includes opening and reading the .paed file, and excludes menu interaction, output printing, and pie-chart rendering. Each load was repeated three times. The median columns report the middle of those three times. The use of the Python dictionary provides a reference for the manual hash table.
+
+{\small
+\begin{longtable}{@{}lrrrrrr@{}}
+\caption{Median end-to-end loader times and mean build and index times, in milliseconds. The ratio compares the two median times.}\label{tab:7}\\
+\toprule
+ & & \multicolumn{3}{c}{Median full-file load} & \multicolumn{2}{c}{Mean build + index} \\
+\textbf{Dataset} & \textbf{Records} & \textbf{Manual} & \textbf{Dict} & \textbf{Ratio} & \textbf{Manual} & \textbf{Dict} \\
+\midrule\endfirsthead
+\toprule
+ & & \multicolumn{3}{c}{Median full-file load} & \multicolumn{2}{c}{Mean build + index} \\
+\textbf{Dataset} & \textbf{Records} & \textbf{Manual} & \textbf{Dict} & \textbf{Ratio} & \textbf{Manual} & \textbf{Dict} \\
+\midrule\endhead
+\bottomrule\endlastfoot
+XXS & 8 & 0.450 & 0.166 & 2.71x & 0.574 & 0.376 \\
+XS & 16 & 0.520 & 0.188 & 2.77x & 0.718 & 0.346 \\
+S & 512 & 7.185 & 0.989 & 7.27x & 13.667 & 1.173 \\
+M & 8,192 & 101.069 & 6.391 & 15.81x & 209.346 & 14.310 \\
+L & 65,536 & 801.969 & 52.822 & 15.18x & 1,669.606 & 137.769 \\
+XL & 262,144 & 3,337.894 & 223.515 & 14.93x & 6,324.898 & 685.219 \\
+XXL & 524,288 & 6,950.510 & 481.626 & 14.43x & 12,760.571 & 1,544.382 \\
+\end{longtable}}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.88\linewidth,height=0.31\textheight,keepaspectratio]{figures/fig13.pdf}
+\caption{Mean inventory build and prefix-index construction time by number of unique inventions. Both axes use logarithmic scales.}\label{fig:13}
+\end{figure}
+
+In the median full-file loading measurements, both loaders grow broadly with the input size once start-up overhead matters less. From M to XXL, the declared record count grows by a factor of 64, while the ManualTable median grows by about 68.8. For the largest file, ManualTable takes 6.951 seconds, and the built-in dict baseline takes 0.482 seconds, so the manual load is about 14.4 times slower in this environment. Figure~\ref{fig:13} shows the workbook means for building the inventory and prefix index. At XXL these were 12,760.57 ms for ManualTable and 1,544.38 ms for the dictionary. The manual version computes the hash and probes slots in Python code, while the built-in dict is a highly optimized implementation.
+
+\reportheading{Testing method} 
+
+Two different names with the same home slot were inserted into a table with capacity 11, and both were retrieved. A duplicate key was rejected. After deleting one colliding name, the other remained searchable through the DELETED slot. Thirty further insertions forced repeated growth from capacity 11 to 97; every remaining inserted name was found after rehashing.
+
+\reportheading{Observed problems and solutions} Repeated names in the supplied larger files conflicted with the statement's uniqueness rule. The loader keeps the first record and skips later occurrences, so it can process the whole file while preserving the name-key rule.
+
+\subsubsection*{2.3.2.2\quad Basic functionalities: adding, deleting and searching}
+\addcontentsline{toc}{subsubsection}{2.3.2.2\quad Basic functionalities: adding, deleting and searching}
+
+\reportheading{Structure design} This functionality allows the user to add, delete, or look up a specific invention. These options are added in the menu.
+
+\reportheading{Algorithm and cost} Adding asks the user for a name, a yes/no working status, and a colour. \emph{add\_invention} strips the name, converts the colour to uppercase, rejects an empty name or unsupported colour, and calls \emph{inventory.insert(name, (status, colour)).} If insert returns False because the name already exists, \emph{add\_invention} raises a ValueError.
+
+Deletion strips the typed name and calls \emph{ManualTable.delete}. A successful deletion leaves a DELETED marker and returns True; a missing name returns False. Lookup calls search and returns the status-colour tuple or None if the key is absent. Exact-name operations are case-sensitive after trimming spaces. The menu displays status as Functioning or Broken and prints the colour. Changes from adding or deleting last only for the current run.
+
+Hashing a name takes $O(m)$ time for a name of \emph{m} characters. Search, deletion and the table part of insertion take expected $O(m+1)$ time under a reasonably spread hash and a load factor of 50\% or less; this includes hashing the key and expected constant-time probing. Their worst case is $O(C+m)$, where \emph{C} is the table capacity, if probing checks many positions. Resizing takes $O(C+n)$ work to allocate the new array and reinsert \emph{n} live entries; at the resize threshold, \emph{C} is proportional to \emph{n}. The sorted prefix list adds $O(n)$ worst-case shifting to insertion and deletion. The table uses $O(C+n)$ array space, plus the names and values.
+
+\reportheading{Performance and results} The benchmark measured one insertion and one deletion at each inventory size. Both implementations maintain the same sorted name index so that their prefix-search support is comparable. ManualTable uses its hash table, and the dict baseline uses Python dict for the key-value part. Each operation also updates the sorted list. The mean is reported in milliseconds. A resize is included if an insertion triggers one.
+
+{\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.13\linewidth-1.04\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.21\linewidth-1.68\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.17\linewidth-1.36\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.25\linewidth-2.0\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.24\linewidth-1.92\tabcolsep\relax}@{}}
+\caption{Mean time for one insertion or deletion, in milliseconds.}\label{tab:8}\\
+\toprule
+\textbf{Dataset} & \textbf{Unique names} & \textbf{Operation} & \textbf{ManualTable ms} & \textbf{Python dict ms} \\
+\midrule\endfirsthead
+\toprule
+\textbf{Dataset} & \textbf{Unique names} & \textbf{Operation} & \textbf{ManualTable ms} & \textbf{Python dict ms} \\
+\midrule\endhead
+\bottomrule\endlastfoot
+XXS & 8 & Insert & 0.04036 & 0.00122 \\
+XXS & 8 & Delete & 0.00626 & 0.00116 \\
+XS & 16 & Insert & 0.00792 & 0.00088 \\
+XS & 16 & Delete & 0.00442 & 0.00094 \\
+S & 512 & Insert & 0.01252 & 0.00230 \\
+S & 512 & Delete & 0.00632 & 0.00174 \\
+M & 8,191 & Insert & 0.03608 & 0.01102 \\
+M & 8,191 & Delete & 0.01246 & 0.00472 \\
+L & 65,429 & Insert & 0.11958 & 0.04818 \\
+L & 65,429 & Delete & 0.01872 & 0.01748 \\
+XL & 257,136 & Insert & 0.31964 & 0.24217 \\
+XL & 257,136 & Delete & 0.18052 & 0.10212 \\
+XXL & 494,263 & Insert & 0.31158 & 0.31622 \\
+XXL & 494,263 & Delete & 0.28856 & 0.19304 \\
+\end{longtable}}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.88\linewidth,height=0.31\textheight,keepaspectratio]{figures/fig14.pdf}
+\caption{Mean insertion and deletion time by unique inventory size. Both axes use logarithmic scales.}\label{fig:14}
+\end{figure}
+
+For both implementations, operation time generally increased as the inventory grew. From XL to XXL, mean insertion time changed from 0.31964 to 0.31158 ms for ManualTable and from 0.24217 to 0.31622 ms for dict. Mean deletion time increased from 0.18052 to 0.28856 ms for ManualTable and from 0.10212 to 0.19304 ms for dict. The sorted list is the main reason these updates grow with inventory size: inserting or removing an entry can shift many list elements. For small datasets, fixed Python and timer overhead makes the values less regular. At XXS, a ManualTable insertion can also trigger a resize. These results are means from 5 repeated operations.
+
+On tablesXXL, exact-name lookup was checked with a single selected invention and returned the expected status and colour.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.88\linewidth,height=0.31\textheight,keepaspectratio]{figures/fig15.pdf}
+\caption{Mean exact-name lookup time by number of unique inventions. Both axes use logarithmic scales.}\label{fig:15}
+\end{figure}
+
+\reportheading{Testing method} A temporary invention was added with spaces around its name and a lower-case colour. Lookup confirmed that the name was trimmed, the colour was normalized, and the working status was retained. A repeated name was rejected. After deletion, lookup no longer found it. Lookup and deletion were also checked with a name that did not exist.
+
+\reportheading{Observed problems and solutions} Collision handling had to delete entries without breaking later searches. The DELETED marker preserves the probe path, while a never-used None slot remains a valid stopping point. Another risk was running out of slots as the inventory grows. Prime-sized resizing before the load exceeds 50\% gives the quadratic probe enough distinct candidate positions and keeps the selected table from becoming too crowded.
+
+The hash uses 31 as a prime multiplier to mix the characters and their positions. The test on the supplied data found a broad distribution of starting positions, but the prime multiplier alone cannot guarantee that every dataset or every key set will be uniform.
+
+\subsubsection*{2.3.2.3\quad Name similarity: prefix search}
+\addcontentsline{toc}{subsubsection}{2.3.2.3\quad Name similarity: prefix search}
+
+\reportheading{Structure design} ManualTable maintains a sorted auxiliary list of each name's case-folded and original spelling. The list is built once after loading and updated when inventions are added or deleted.
+
+\reportheading{Algorithm and cost} The \emph{inventions\_with\_prefix} function removes surrounding whitespace from the user's input and applies \emph{casefold()} so matching is case-insensitive. Recursive binary search finds the first possible match; the code then scans forward through consecutive names that begin with the prefix and retrieves their status and colour from the hash table. The matches are alphabetical without an extra sorting step.
+
+For \emph{n} indexed names and \emph{k} matches, binary search uses $O(\log n)$ name comparisons to find the first possible match. The function then checks consecutive matches and performs one expected hash-table lookup for each. The entry-level query cost is $O(\log n+k)$, plus time to compare and hash relevant strings. The returned list uses $O(k)$ extra space and recursive binary search uses $O(\log n)$ stack space. Building the index takes $O(n\log n)$ time and $O(n)$ space. A later insertion or deletion finds the index position in $O(\log n)$, but shifting the Python list makes the update $O(n)$ in the worst case.
+
+The sorted list is intended to make prefix searches more efficient on larger inventories. It avoids checking every table slot when the number of matches is small, but it adds memory and makes each later insertion or deletion shift list entries. The menu still uses the hash table for exact lookup and the sorted index only to find names by prefix.
+
+\reportheading{Performance and results} The ``As'' prefix matched 24,566 names. Mean query times were 266.05 ms for ManualTable with its sorted index, 384.22 ms for ManualTable with a full scan and sort, 36.60 ms for a Python dict with a sorted index, and 233.40 ms for a Python dict with a full scan and sort.
+
+The sorted-index algorithm was compared with a linear full scan followed by sorting, which is the direct approach when names are stored in an unordered array or dictionary. The same prefix ``As'' was used for every dataset. The comparison also includes a Python dict with the same sorted index. All four methods returned the same alphabetically ordered names and matching records. The reported times are arithmetic means of five samples and exclude construction of the sorted index. It takes $O(n\log n)$ time to build when the program starts.
+
+{\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.24\linewidth-1.44\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.39\linewidth-2.34\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.17\linewidth-1.02\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.2\linewidth-1.2000000000000002\tabcolsep\relax}@{}}
+\caption{Prefix-search results for ``As'' in tablesXXL; mean time in milliseconds.}\label{tab:9}\\
+\toprule
+\textbf{Implementation} & \textbf{Search method} & \textbf{Matches} & \textbf{Mean ms} \\
+\midrule\endfirsthead
+\toprule
+\textbf{Implementation} & \textbf{Search method} & \textbf{Matches} & \textbf{Mean ms} \\
+\midrule\endhead
+\bottomrule\endlastfoot
+ManualTable & Sorted index + binary search & 24,566 & 266.05 \\
+ManualTable & Full scan + sort & 24,566 & 384.22 \\
+Python dict & Sorted index + binary search & 24,566 & 36.60 \\
+Python dict & Full scan + sort & 24,566 & 233.40 \\
+\end{longtable}}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.88\linewidth,height=0.31\textheight,keepaspectratio]{figures/fig16.pdf}
+\caption{Mean query time for ``As'' across the seven datasets. Both axes use logarithmic scales.}\label{fig:16}
+\end{figure}
+
+The number of matches was 0 for XXS and XS, 25 for S, 425 for M, 3,299 for L, 12,711 for XL and 24,566 for XXL. In tablesXXL, the indexed ManualTable search took 266.05 ms on average, compared with 384.22 ms for its full scan and sort, a reduction of about 30.8\%. For Python dict, the sorted index took 36.60 ms compared with 233.40 ms for the full scan, a reduction of about 84.3\%. The indexed dict was about 7.3 times faster than the indexed ManualTable for this query. On tablesS, however, scanning ManualTable (0.133 ms) was faster than using its index (0.197 ms), because list and binary-search overhead can outweigh scanning a small inventory. This shows that the index helps most on larger inventories.
+
+The chart demonstrates that the indexed search does not eliminate all cost: each matching name still has to be retrieved from the hash table and included in the output list. The work therefore grows with the number of matches as well as with the initial binary search. A Python dict provides fast exact lookup but, by itself, does not organize names by prefix. Its prefix methods also need either a scan or an additional sorted index.
+
+\reportheading{Testing method} The ``As'' prefix results were compared with a linear scan followed by sorting on each dataset. All methods returned the same names in alphabetical order; XXS and XS had no matches, and XXL returned 24,566. This checked the match set, ordering, and empty-result case.
+
+\reportheading{Observed problems and solutions} Prefix search could not use hashing alone because the hash table is not ordered by the beginnings of names. The solution was to maintain a sorted auxiliary name index beside the hash table. Recursive binary search finds the first possible match, then the code visits only the following index entries that start with the prefix. The matches are already alphabetical, so no additional sorting is needed. The index improves searches on larger datasets, but inserting or deleting a name can shift list entries and takes $O(n)$ time in the worst case.
+
+\subsubsection*{2.3.2.4\quad Broken-invention colour statistics}
+\addcontentsline{toc}{subsubsection}{2.3.2.4\quad Broken-invention colour statistics}
+
+\reportheading{Structure design} The counts list in broken\_colour\_percentages is a separate six-element auxiliary array, ordered like VALID\_COLOURS. Its positions count broken inventions by colour; they are not additional inventory records.
+
+\reportheading{Algorithm and cost} \emph{broken\_colour\_percentages} creates a six-position counter array, then visits the values yielded by \emph{inventory.values().} It increments a colour counter only when status is False. After summing the counters, it calculates each non-zero colour percentage as the number of broken inventions of that colour divided by the total number of broken inventions, multiplied by 100. If there are no broken inventions, it returns an empty list. Otherwise, the menu converts percentages, colour labels and slice colours into a pie chart. Because \emph{values()} checks every backing-array slot, the scan takes $O(C)$ time for capacity \emph{C}. The six-counter array uses $O(1)$ auxiliary space.
+
+\reportheading{Performance and results} {\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.29\linewidth-1.16\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.35\linewidth-1.4\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.36\linewidth-1.44\tabcolsep\relax}@{}}
+\caption{Broken inventions by colour in the tablesXXL inventory.}\label{tab:10}\\
+\toprule
+\textbf{Colour} & \textbf{Broken inventions} & \textbf{Percentage} \\
+\midrule\endfirsthead
+\toprule
+\textbf{Colour} & \textbf{Broken inventions} & \textbf{Percentage} \\
+\midrule\endhead
+\bottomrule\endlastfoot
+GREEN & 40,786 & 16.53\% \\
+YELLOW & 41,303 & 16.74\% \\
+RED & 41,138 & 16.68\% \\
+BLUE & 41,229 & 16.71\% \\
+PINK & 41,182 & 16.69\% \\
+ORANGE & 41,066 & 16.65\% \\
+Total & 246,704 & 100.00\% \\
+\end{longtable}}
+
+The six counts sum to the 246,704 broken inventions retained by the loader. The distribution is close to one sixth per colour. Smaller files vary more because each colour count is based on fewer broken entries.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.88\linewidth,height=0.31\textheight,keepaspectratio]{figures/fig17.pdf}
+\caption{Pie chart of broken-invention colours in tablesXXL.paed.}\label{fig:17}
+\end{figure}
+
+The broken-colour count took 258.149 ms in a separate full-array scan, excluding the chart drawing. Prefix search and colour statistics can be slower than exact lookup because their work depends on the number of stored names and, for prefix search, the number of results.
+
+\reportheading{Testing method} A small inventory with two broken inventions of different colours and one working invention produced 50\% for each broken colour; the working invention was excluded. On tablesXXL, the six computed counts were checked against the broken records and summed to 246,704, while the percentages summed to 100.00\%. The pie-chart labels and values were checked against those results.
+
+\reportheading{Observed problems and solutions} An inventory with no broken inventions would otherwise cause division by zero and provide no pie slices. The helper checks the total first and returns an empty result; the menu reports that there are no broken inventions instead of drawing a chart.
+
+\subsection*{2.3.3\quad Conclusion}
+\addcontentsline{toc}{subsection}{2.3.3\quad Conclusion}
+
+\subsubsection*{2.3.3.1\quad Personal conclusion}
+\addcontentsline{toc}{subsubsection}{2.3.3.1\quad Personal conclusion}
+
+Working on Section 2.3 helped us understand how a hash table stores inventions by name and how collisions affect searching. Implementing quadratic probing, deleted markers and resizing showed us why insertion and deletion need to preserve the table's search paths. Testing the program on inventories of different sizes also helped us compare the expected costs with the measured runtimes. Adding the sorted name index taught us that a hash table alone cannot search efficiently by prefix, and that improving prefix searches makes insertions and deletions more costly.
+
+\subsubsection*{2.3.3.2\quad Technical conclusion}
+\addcontentsline{toc}{subsubsection}{2.3.3.2\quad Technical conclusion}
+
+We implemented a name-keyed table manually with insertion, deletion, exact lookup, prefix matching and broken-colour statistics. It handles collisions with quadratic probing and uses a DELETED marker to preserve search paths after deletion. Prime-capacity resizing keeps the table at half full or less. A sorted auxiliary name list and recursive binary search reduce prefix-query work on larger inventories; the list is updated on insertion and deletion, which adds time to those operations. Timing comparisons show the costs of these choices against Python's built-in dict. The dict is used only as a benchmark, while the submitted program continues to use the manual table. Colour statistics still visits every table slot and uses a six-counter auxiliary array to produce the pie chart.
+
+\section*{Total dedication}\addcontentsline{toc}{section}{Total dedication}
+
+{\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.81\linewidth-1.62\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.19\linewidth-0.38\tabcolsep\relax}@{}}
+\caption{Approximate hours spent by task.}\label{tab:11}\\
+\toprule
+\textbf{Task} & \textbf{Approximate Hours Spent} \\
+\midrule\endfirsthead
+\toprule
+\textbf{Task} & \textbf{Approximate Hours Spent} \\
+\midrule\endhead
+\bottomrule\endlastfoot
+Reading statement and inspecting + understanding datasets & 3 \\
+Researching and understanding proposed libraries, functions and algorithms & 9 \\
+Writing and debugging code for all tasks & 23 \\
+Measuring runtimes and plotting figures in Excel & 8 \\
+Writing report & 17 \\
+Total & 60 \\
+\end{longtable}}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.88\linewidth,height=0.31\textheight,keepaspectratio]{figures/fig18.png}
+\caption{Approximate hours spent on the project by task, 60 hours in total.}\label{fig:18}
+\end{figure}
+
+\section*{Bibliography}
+\addcontentsline{toc}{section}{Bibliography}
+
+\subsection*{Graphs}
+
+  NetworkX Developers. (n.d.-a). \emph{DiGraph---Directed graphs}. NetworkX 3.7 documentation. Retrieved December 4, 2026, from \url{https://networkx.org/documentation/stable/reference/classes/digraph.html}
+
+  NetworkX Developers. (n.d.-b). \emph{Dijkstra's algorithm}. NetworkX 3.7 documentation. Retrieved December 4, 2026, from \url{https://networkx.org/documentation/stable/reference/algorithms/shortest_paths/dijkstra.html}
+
+  NetworkX Developers. (n.d.-c). \emph{PageRank}. NetworkX 3.7 documentation. Retrieved December 4, 2026, from \url{https://networkx.org/documentation/stable/reference/algorithms/generated/networkx.algorithms.link_analysis.pagerank_alg.pagerank.html}
+
+  NetworkX Developers. (n.d.-d). \emph{single\_source\_dijkstra}. NetworkX 3.7 documentation. Retrieved December 4, 2026, from \url{https://networkx.org/documentation/stable/reference/algorithms/generated/networkx.algorithms.shortest_paths.weighted.single_source_dijkstra.html}
+
+  NetworkX Developers. (n.d.-e). \emph{topological\_generations}. NetworkX 3.7 documentation. Retrieved December 4, 2026, from \url{https://networkx.org/documentation/stable/reference/algorithms/generated/networkx.algorithms.dag.topological_generations.html}
+
+\subsection*{Binary search trees}
+
+  GeeksforGeeks. (2026, September 20). \emph{Lowest common ancestor in a binary tree}. Retrieved December 5, 2026, from \url{https://www.geeksforgeeks.org/lowest-common-ancestor-binary-tree-set-1/}
+
+  Python Software Foundation. (n.d.-a). Built-in functions: float. Python 3 documentation. Retrieved December 5, 2026, from \url{https://docs.python.org/3/library/functions.html#float}
+
+  Python Software Foundation. (n.d.-b). \emph{Time complexity of operations on built-in types}. Python 3 documentation. Retrieved December 5, 2026, from \url{https://docs.python.org/3/builtins/time-complexity.html}
+
+  Wikipedia contributors. (2026, October 7). Lowest common ancestor. In \emph{Wikipedia}. Retrieved December 5, 2026, from \url{https://en.wikipedia.org/wiki/Lowest_common_ancestor}
+
+\subsection*{Hash tables}
+
+  GeeksforGeeks. (2023, April 24). \emph{Hash table data structure}. GeeksforGeeks. \url{https://www.geeksforgeeks.org/dsa/hash-table-data-structure/}
+
+  GeeksforGeeks. (2023, January 18). \emph{Collision resolution techniques}. GeeksforGeeks. \url{https://www.geeksforgeeks.org/dsa/collision-resolution-techniques/}
+
+  \emph{Good hash table primes}. (n.d.). Planetmath.Org. Retrieved December 6, 2026, from \url{https://planetmath.org/goodhashtableprimes}
+
+  Matplotlib development team. (n.d.). \emph{Matplotlib.Pyplot.Pie --- Matplotlib 3.5.3 documentation}. Matplotlib. Retrieved December 6, 2026, from \url{https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.pie.html}
+
+  Muñoz Pastor, P. (n.d.). Advanced programming and data structure: Subject notes {[}Course notes{]}. Digital Engineering School, La Salle--Ramon Llull University.
+
+  Python Software Foundation. (2025). \emph{5. Data structures --- Python 3.8.3 documentation}. Docs.Python.Org. \url{https://docs.python.org/3/tutorial/datastructures.html}
+
+
+\end{document}
